@@ -24,3 +24,9 @@
 - 两份 README 的版本示例都是 `v0.4.2`。
 - `go test ./...` 全过；`kiln check` 退出 0。
 - tag `v0.4.2` 指向 release 提交，GitHub Actions 的 release 任务产出五个二进制与 `checksums.txt`。
+
+## apply（2026-12-13）：版本示例与发布
+
+- 两份 README 的版本示例 4 处 → `v0.4.2`（`README.md:72/86`、`README.en.md:70/84`）。
+- 验证：`go test ./...` 全过、`go vet` 干净、`kiln check` 退出 0（只改文档）。
+- tag `v0.4.2` 打在本次 apply 提交上，push 后由 release workflow 构建五平台产物。
