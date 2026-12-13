@@ -28,7 +28,7 @@ var enCatalog = map[string]string{
 	"<文件>":        "<file>",
 	"涉及的文件（单个）":   "file touched (single)",
 	"<文件>[,<文件>]": "<file>[,<file>]",
-	"涉及的文件（必须在本次改动里）": "files touched (must be part of this change)",
+	"声明涉及的文件（只写 trailer，不限制提交范围）": "declare the files touched (trailer only; does not limit what is committed)",
 	"范围":             "scope",
 	"<名字>":           "<name>",
 	"分类":             "domain",
@@ -38,7 +38,11 @@ var enCatalog = map[string]string{
 
 	"\ndo/commit 的 flags:  （位置参数 <issue> <action> 必填；以下 flag 均选填）\n": "\ndo/commit flags:  (positional <issue> <action> required; every flag below is optional)\n",
 	"  元数据:": "  metadata:",
-	"  关系:  （均可重复、逗号分隔）": "  relations:  (repeatable, comma-separated)",
+	"  关系:  （均可重复、逗号分隔）":              "  relations:  (repeatable, comma-separated)",
+	"  提交内容:  （仅 commit）":             "  commit contents:  (commit only)",
+	"<路径>[,<路径>]":                     "<path>[,<path>]",
+	"只提交列出的路径（其余改动留在原地；do 不收）":        "commit just the listed paths (other changes stay put; do does not take it)",
+	"worktree=on 时在 main 提交必填，作一次性豁免": "**required** to commit on main while worktree=on, as a one-off waiver",
 	"  说明: <> 是值占位；[,<…>] 表示可重复、逗号分隔；关系名亦可写别名 derived-from / spawns。\n  终点动作（默认 conclude / apply）之后仍可继续接动作——问题不会被关闭。\n": "  notes: <> is a value placeholder; [,<…>] means repeatable, comma-separated; relation names also accept the aliases derived-from / spawns.\n  a terminal action (conclude / apply by default) does not close the issue: more actions may follow.\n",
 	"动作标题（必填）": "action title (required)",
 	"\ndo/commit 的 flags:  （位置参数 <issue> <action> 与 --title 必填；其余 flag 选填）\n": "\ndo/commit flags:  (positional <issue> <action> and --title are required; every other flag is optional)\n",
@@ -60,11 +64,11 @@ var enCatalog = map[string]string{
 	"非法 action: %q（可选: %s）\n":                                                   "invalid action: %q (allowed: %s)\n",
 	"警告: issue ID %q 不符合单段 kebab-case slug 约定（小写字母 / 数字 / `-`，长度 ≤ 50）\n":       "warning: issue ID %q breaks the single-segment kebab-case slug rule (lowercase letters / digits / `-`, length ≤ 50)\n",
 	"do 不接受 --only：它只打印 trailer，不提交；只提交哪些文件是 commit 的事。":                        "do does not take --only: it only prints the trailer and commits nothing; which files to commit is commit's business.",
-	"打开仓库失败: %v\n":            "cannot open the repository: %v\n",
-	"检查路径失败: %v\n":            "cannot inspect the path: %v\n",
-	"以下路径没有改动可记录: %s\n":       "these paths have no change to record: %s\n",
-	"以下 target 没有改动可记录: %s\n": "these targets have no change to record: %s\n",
-	"将提交 %d 个文件: %s\n":        "about to commit %d file(s): %s\n",
+	"打开仓库失败: %v\n":      "cannot open the repository: %v\n",
+	"检查路径失败: %v\n":      "cannot inspect the path: %v\n",
+	"以下路径没有改动可记录: %s\n": "these paths have no change to record: %s\n",
+	"以下 target 不在待提交的改动里: %s\n（--target 只是声明，不限制提交范围；要只提交部分文件用 commit --only）\n": "these targets are not among the changes to be committed: %s\n(--target is a declaration and does not narrow the commit; use commit --only to commit just some files)\n",
+	"将提交 %d 个文件: %s\n": "about to commit %d file(s): %s\n",
 	"提示: 当前工作区没有检测到改动，这次动作会记成空提交。": "hint: the working area shows no change; this action will be recorded as an empty commit.",
 	"提交失败: %v\n":             "commit failed: %v\n",
 	"\n已提交 · %s · %s\n":      "\ncommitted · %s · %s\n",
@@ -255,7 +259,6 @@ status / list / check 的 flags:  --json（机器可读输出：stdout 只放一
 list 的 --status:  open（未收尾）| done（末条动作是终点动作）
 list 的 --tag:  单个标签，不切逗号（多标签过滤暂不支持）
 list 的 --search:  空白分词、词间 AND、字面量、大小写不敏感（搜 id / 当前标题 / 动作 subject）
-commit 额外 flag:  --force（worktree=on 时在 main 提交**必填**，作一次性豁免）  --only <paths>（只提交列出的路径）
 worktree remove 额外 flag:  --force（连同未合并的分支 / 尚有改动的 worktree 一起删）
 --lang <zh|en>:  全局语言开关（默认按 KILN_LANG / LC_ALL / LC_MESSAGES / LANG 探测，未设则中文）
 `: `
@@ -267,7 +270,6 @@ status / list / check flags:  --json（machine-readable output: stdout carries o
 extra list flag:  --status:  open（still in progress）| done（the last action is terminal）
 extra list flag:  --tag:  one literal tag, commas are not split (multi-tag filtering is not supported yet)
 extra list flag:  --search:  whitespace-split terms, AND, literal, case-insensitive (id / title / action subject)
-extra commit flag:  --force（**required** to commit on main while worktree=on, as a one-off waiver）  --only <paths>（commit just the listed paths）
 extra worktree remove flag:  --force（remove even with an unmerged branch / a worktree that still has changes）
 --lang <zh|en>:  global language switch (by default detected from KILN_LANG / LC_ALL / LC_MESSAGES / LANG, Chinese when unset)
 `,

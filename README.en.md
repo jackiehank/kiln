@@ -121,7 +121,7 @@ git commit -m "$(kiln do session-expiry test --title 'Reproduce under load')"
 jj commit -m "$(kiln do session-expiry test --title 'Reproduce under load')"
 ```
 
-> `kiln commit` handles staging itself: by default it takes **the whole working tree** — a snapshot of all changes (on git, kiln runs a full `add`). To commit only the listed paths, use `--only <paths>` (the same on both backends: git adds only those paths, jj uses a native fileset). Before committing, stdout prints `将提交 N 个文件: …`; empty actions are allowed and produce a single stderr hint.
+> `kiln commit` handles staging itself: by default it takes **the whole working tree** — a snapshot of all changes (on git, kiln runs a full `add`). To commit only the listed paths, use `--only <paths>` (the same on both backends: git adds only those paths, jj uses a native fileset). Before committing, stdout prints `将提交 N 个文件: …`; empty actions are allowed and produce a single stderr hint. `--target` is unrelated: it only writes the files involved into the trailer and **does not narrow the commit** — use `--only` for that (`do` does not take it).
 
 ## Command reference
 
@@ -148,7 +148,7 @@ jj commit -m "$(kiln do session-expiry test --title 'Reproduce under load')"
 
 `do` / `commit` flags: `--title --refs --target --scope --domain --tag`; relations: `--blocks --blocked-by --part-of --has-part --relates-to --caused-by --causes --supersedes --superseded-by --unrelate` (all repeatable, comma-separated; the aliases `--derived-from` / `--spawns` are accepted too).
 `--title` is **required** (non-blank after trimming; `do` and `commit` judge it the same way); **a value that starts with `--` is written `--flag=value`** — the space form is refused as a missing value (`--title --force` errors instead of swallowing `--force`).
-Every `--target` path must be among the files this commit records (`--only` narrows the set); otherwise `do` / `commit` refuse with exit 1 — a write-side guard, not a later audit.
+Every `--target` path must be among the files this commit records (`--only` narrows the set); otherwise `do` / `commit` refuse with exit 1 — a write-side guard, not a later audit. It is a **declaration**: it never makes the commit smaller, only the trailer more accurate.
 Also: `commit --force` (one-off waiver, see "Worktree mode"), `commit --only <paths>` (commit just the listed paths; comma-separated or repeated).
 `--json`: supported by `status` / `list` / `check` / `graph` / `path` / `show` / `worktree list` (machine-readable output, see "Machine-readable output"); `path` also takes `--all` to read the whole repository at once (or several issues directly), which works with `--json` only.
 
@@ -179,7 +179,7 @@ The vocabulary **may differ per repository** — it lives in the config (next se
 | `issue:` | Issue ID (a single-segment kebab-case slug such as `session-expiry`); **the write side normalizes it** (case / `_` / repeated `-`), and a second `ask` on an issue that already has a start action is refused (see [docs/mvp-plan.md](docs/mvp-plan.md) §2.4) |
 | `action:` | Action type (a member of the vocabulary above) |
 
-**Optional (description)**: `title:` human-readable title | `refs:` referenced objects | `target:` files involved (**must be part of this change**; comma-separate several) | `scope:` descriptive scope | `domain:` classification | `tags:` tags
+**Optional (description)**: `title:` human-readable title | `refs:` referenced objects | `target:` files involved (**must be part of this change**; a declaration that **does not narrow the commit**; comma-separate several) | `scope:` descriptive scope | `domain:` classification | `tags:` tags
 
 **Optional (relations)**
 

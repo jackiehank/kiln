@@ -29,7 +29,6 @@ status / list / check 的 flags:  --json（机器可读输出：stdout 只放一
 list 的 --status:  open（未收尾）| done（末条动作是终点动作）
 list 的 --tag:  单个标签，不切逗号（多标签过滤暂不支持）
 list 的 --search:  空白分词、词间 AND、字面量、大小写不敏感（搜 id / 当前标题 / 动作 subject）
-commit 额外 flag:  --force（worktree=on 时在 main 提交**必填**，作一次性豁免）  --only <paths>（只提交列出的路径）
 worktree remove 额外 flag:  --force（连同未合并的分支 / 尚有改动的 worktree 一起删）
 --lang <zh|en>:  全局语言开关（默认按 KILN_LANG / LC_ALL / LC_MESSAGES / LANG 探测，未设则中文）
 `
@@ -61,11 +60,11 @@ type flagHelp struct{ flag, shape, gloss string }
 
 // doCommitFlagGroups builds the do/commit flag help from a fixed metadata group
 // and a relation group generated from the vocabulary.
-func doCommitFlagGroups(rel *model.RelationSet) (meta, relations []flagHelp) {
+func doCommitFlagGroups(rel *model.RelationSet) (meta, relations, scope []flagHelp) {
 	meta = []flagHelp{
 		{"--title", i18n.T("<文本>"), i18n.T("动作标题（必填）")},
 		{"--refs", i18n.T("<条目>[,<条目>]"), i18n.T("引用")},
-		{"--target", i18n.T("<文件>[,<文件>]"), i18n.T("涉及的文件（必须在本次改动里）")},
+		{"--target", i18n.T("<文件>[,<文件>]"), i18n.T("声明涉及的文件（只写 trailer，不限制提交范围）")},
 		{"--scope", i18n.T("<文本>"), i18n.T("范围")},
 		{"--domain", i18n.T("<名字>"), i18n.T("分类")},
 		{"--tag", i18n.T("<标签>[,<标签>]"), i18n.T("标签")},
@@ -74,7 +73,15 @@ func doCommitFlagGroups(rel *model.RelationSet) (meta, relations []flagHelp) {
 		relations = append(relations, flagHelp{"--" + name, "<issue>[,<issue>]", i18n.T(rel.Gloss(name))})
 	}
 	relations = append(relations, flagHelp{"--unrelate", "<issue>[,<issue>]", i18n.T("撤销与该 issue 的关系")})
-	return meta, relations
+	// scope is the one group that changes what lands: --only narrows the commit,
+	// --force waives the main-branch refusal. Keeping it beside --target is the
+	// point — the two look alike and are routinely confused, so the help must
+	// say which one restricts the commit.
+	scope = []flagHelp{
+		{"--only", i18n.T("<路径>[,<路径>]"), i18n.T("只提交列出的路径（其余改动留在原地；do 不收）")},
+		{"--force", "", i18n.T("worktree=on 时在 main 提交必填，作一次性豁免")},
+	}
+	return meta, relations, scope
 }
 
 // usageText renders the help text, aligning descriptions by terminal display
@@ -102,9 +109,9 @@ func usageText(rel *model.RelationSet) string {
 // doCommitFlagText renders the do/commit flag groups, shared by the full help
 // and by `kiln do -h` / `kiln commit -h`.
 func doCommitFlagText(rel *model.RelationSet) string {
-	meta, relations := doCommitFlagGroups(rel)
+	meta, relations, scope := doCommitFlagGroups(rel)
 	flagWidth := 0
-	for _, rows := range [][]flagHelp{meta, relations} {
+	for _, rows := range [][]flagHelp{meta, relations, scope} {
 		for _, r := range rows {
 			if w := displayWidth(r.flag + " " + r.shape); w > flagWidth {
 				flagWidth = w
@@ -125,6 +132,7 @@ func doCommitFlagText(rel *model.RelationSet) string {
 	b.WriteString(i18n.T("\ndo/commit 的 flags:  （位置参数 <issue> <action> 与 --title 必填；其余 flag 选填）\n"))
 	writeGroup(i18n.T("  元数据:"), meta)
 	writeGroup(i18n.T("  关系:  （均可重复、逗号分隔）"), relations)
+	writeGroup(i18n.T("  提交内容:  （仅 commit）"), scope)
 	b.WriteString(i18n.T("  说明: <> 是值占位；[,<…>] 表示可重复、逗号分隔；关系名亦可写别名 derived-from / spawns。\n  值以 -- 开头时写 --flag=值（空格形式会报缺值）。\n  终点动作（默认 conclude / apply）之后仍可继续接动作——问题不会被关闭。\n"))
 	return b.String()
 }

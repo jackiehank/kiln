@@ -105,13 +105,14 @@ func (e *env) checkTargets(targets []string) int {
 }
 
 // reportMissingTargets refuses a target the file set does not cover; it names the
-// missing paths and returns 1, mirroring the --only path refusal.
+// missing paths, points at --only (the flag that actually narrows the commit),
+// and returns 1, mirroring the --only path refusal.
 func reportMissingTargets(errw io.Writer, targets, files []string) int {
 	missing := targetsNotIn(targets, files)
 	if len(missing) == 0 {
 		return 0
 	}
-	fmt.Fprint(errw, i18n.T("以下 target 没有改动可记录: %s\n", strings.Join(missing, ", ")))
+	fmt.Fprint(errw, i18n.T("以下 target 不在待提交的改动里: %s\n（--target 只是声明，不限制提交范围；要只提交部分文件用 commit --only）\n", strings.Join(missing, ", ")))
 	return 1
 }
 

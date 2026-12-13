@@ -1392,8 +1392,14 @@ func TestWriteRefusesTargetsOutsideTheChange(t *testing.T) {
 			if out.Len() != 0 {
 				t.Fatalf("a refused commit wrote stdout: %q", out.String())
 			}
-			if !strings.Contains(errb.String(), "以下 target 没有改动可记录") || !strings.Contains(errb.String(), tc.want) {
+			if !strings.Contains(errb.String(), "以下 target 不在待提交的改动里") || !strings.Contains(errb.String(), tc.want) {
 				t.Fatalf("stderr = %q", errb.String())
+			}
+			// The refusal must point at the flag that actually narrows the commit:
+			// --target is a declaration, and reading it as --only is the mistake
+			// this message exists to catch.
+			if !strings.Contains(errb.String(), "--only") {
+				t.Fatalf("stderr names no escape hatch: %q", errb.String())
 			}
 		})
 	}

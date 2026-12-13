@@ -121,7 +121,7 @@ git commit -m "$(kiln do session-expiry test --title '压测复现')"
 jj commit -m "$(kiln do session-expiry test --title '压测复现')"
 ```
 
-> `kiln commit` 自己处理暂存：默认收**整个工作区的改动**（快照，git 侧由 kiln 全量 `add`）；只想提交列出的路径时用 `--only <paths>`（两后端同义：git 只 add 这些路径，jj 用原生 fileset）。提交前 stdout 会打一行 `将提交 N 个文件: …`；空动作允许，只给一条 stderr 提示。
+> `kiln commit` 自己处理暂存：默认收**整个工作区的改动**（快照，git 侧由 kiln 全量 `add`）；只想提交列出的路径时用 `--only <paths>`（两后端同义：git 只 add 这些路径，jj 用原生 fileset）。提交前 stdout 会打一行 `将提交 N 个文件: …`；空动作允许，只给一条 stderr 提示。`--target` 与之无关：它只把「涉及的文件」写进 trailer，**不缩小提交范围**——要缩小范围用 `--only`（`do` 不收）。
 
 ## 命令一览
 
@@ -148,7 +148,7 @@ jj commit -m "$(kiln do session-expiry test --title '压测复现')"
 
 `do` / `commit` 的 flags：`--title --refs --target --scope --domain --tag`；关系：`--blocks --blocked-by --part-of --has-part --relates-to --caused-by --causes --supersedes --superseded-by --unrelate`（均可重复、逗号分隔；别名 `--derived-from` / `--spawns` 同样接受）。
 `--title` **必填**（trim 后非空，`do` 与 `commit` 同判）；**值以 `--` 开头时写 `--flag=值`**——空格形式会被当成缺值而拒绝（`--title --force` 报错，不会把 `--force` 吃掉）。
-`--target` 声明的每个路径都必须在**本次提交的文件**里（`--only` 时以 `--only` 为准），否则 `do` / `commit` 直接拒绝（exit 1）——写侧护栏，不是事后审计。
+`--target` 声明的每个路径都必须在**本次提交的文件**里（`--only` 时以 `--only` 为准），否则 `do` / `commit` 直接拒绝（exit 1）——写侧护栏，不是事后审计。它是**声明**：不会让提交变小，只让 trailer 变准。
 另：`commit --force`（一次性豁免，见「工作区模式」）、`commit --only <paths>`（只提交列出的路径，逗号分隔或重复给）。
 `--json`：`status` / `list` / `check` / `graph` / `path` / `show` / `worktree list` 都支持（机器可读输出，见「机器可读输出」）；`path` 可加 `--all` 一次读全仓（或直接给多条 issue），仅与 `--json` 同用。
 
@@ -179,7 +179,7 @@ jj commit -m "$(kiln do session-expiry test --title '压测复现')"
 | `issue:` | issue ID（单段 kebab-case slug，如 `session-expiry`）；**写侧会归一化**（大小写 / `_` / 连续 `-`），对**已有起点动作**的 issue 再 `ask` 会被拒绝（见 [docs/mvp-plan.md](docs/mvp-plan.md) §2.4） |
 | `action:` | 动作类型（上表词表里的一员） |
 
-**可选（描述）**：`title:` 人类可读标题 ｜ `refs:` 引用的对象 ｜ `target:` 涉及的文件（**必须在本次改动里**；可逗号写多个） ｜ `scope:` 描述性范围 ｜ `domain:` 领域分类 ｜ `tags:` 标签
+**可选（描述）**：`title:` 人类可读标题 ｜ `refs:` 引用的对象 ｜ `target:` 涉及的文件（**必须在本次改动里**；只是声明，**不限制提交范围**；可逗号写多个） ｜ `scope:` 描述性范围 ｜ `domain:` 领域分类 ｜ `tags:` 标签
 
 **可选（关系）**
 

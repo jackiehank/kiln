@@ -1,6 +1,6 @@
 argv: kiln help
 exit: 0
-stdout[5702]:
+stdout[5821]:
 kiln — git-trailer 驱动的问题追踪与路径重建
 
 用法:
@@ -31,7 +31,7 @@ do/commit 的 flags:  （位置参数 <issue> <action> 与 --title 必填；其�
   元数据:
     --title <文本>                     动作标题（必填）
     --refs <条目>[,<条目>]             引用
-    --target <文件>[,<文件>]           涉及的文件（必须在本次改动里）
+    --target <文件>[,<文件>]           声明涉及的文件（只写 trailer，不限制提交范围）
     --scope <文本>                     范围
     --domain <名字>                    分类
     --tag <标签>[,<标签>]              标签
@@ -46,6 +46,9 @@ do/commit 的 flags:  （位置参数 <issue> <action> 与 --title 必填；其�
     --supersedes <issue>[,<issue>]     我取代谁
     --superseded-by <issue>[,<issue>]  谁取代了我
     --unrelate <issue>[,<issue>]       撤销与该 issue 的关系
+  提交内容:  （仅 commit）
+    --only <路径>[,<路径>]             只提交列出的路径（其余改动留在原地；do 不收）
+    --force                            worktree=on 时在 main 提交必填，作一次性豁免
   说明: <> 是值占位；[,<…>] 表示可重复、逗号分隔；关系名亦可写别名 derived-from / spawns。
   值以 -- 开头时写 --flag=值（空格形式会报缺值）。
   终点动作（默认 conclude / apply）之后仍可继续接动作——问题不会被关闭。
@@ -58,7 +61,6 @@ status / list / check 的 flags:  --json（机器可读输出：stdout 只放一
 list 的 --status:  open（未收尾）| done（末条动作是终点动作）
 list 的 --tag:  单个标签，不切逗号（多标签过滤暂不支持）
 list 的 --search:  空白分词、词间 AND、字面量、大小写不敏感（搜 id / 当前标题 / 动作 subject）
-commit 额外 flag:  --force（worktree=on 时在 main 提交**必填**，作一次性豁免）  --only <paths>（只提交列出的路径）
 worktree remove 额外 flag:  --force（连同未合并的分支 / 尚有改动的 worktree 一起删）
 --lang <zh|en>:  全局语言开关（默认按 KILN_LANG / LC_ALL / LC_MESSAGES / LANG 探测，未设则中文）
 
