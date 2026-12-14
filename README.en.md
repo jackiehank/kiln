@@ -162,7 +162,7 @@ Default start: `ask`; default terminals: `conclude`, `apply`.
 - **Only the two ends are structure**: every issue has **at least one start action** (default `ask`), and its **last action must be a terminal action** (default `conclude` / `apply`).
 - **The middle is completely free**: any combination, any order, **repeatable** (six `test` actions are fine). There is no "hypothesize before test" pipeline rule.
 - **You can keep committing after a terminal action**: kiln has no "closed" state — **"done" is a function of "the last action is terminal"** (the `✓` in `status` and the second rule of `check` come from the same computation). So after `ask → conclude → test` the issue **returns to in progress**, and `check` reports a missing terminal action: that is a **judgment, not an error**; add another terminal action to close it again.
-- **The `1.` `2.` `3.` in `path` are the positions actions appeared in** (by time) — an **index**, not a stage number — so `1. collect 2. ask 3. conclude` is legal too (a start action only has to *exist*, not come first).
+- **The `1.` `2.` `3.` in `path` are the positions actions appeared in** (by time) — an **index**, not a stage number — so the read side still accepts `1. collect 2. ask 3. conclude` in history (a start action only has to *exist*); but the **write side requires the start action first**: committing another action to an issue with no start action is **refused** (exit 1) with a hint to open it with `kiln commit <issue> <start> --title …` (the reverse guard of `refuseDuplicateStart`).
 
 `apply` versus `conclude` is a semantic distinction: `conclude` = the conclusion holds, `apply` = the conclusion **landed in code**.
 
@@ -176,7 +176,7 @@ The vocabulary **may differ per repository** — it lives in the config (next se
 
 | Trailer | Meaning |
 | --- | --- |
-| `issue:` | Issue ID (a single-segment kebab-case slug such as `session-expiry`); **the write side normalizes it** (case / `_` / repeated `-`), and a second `ask` on an issue that already has a start action is refused (see [docs/mvp-plan.md](docs/mvp-plan.md) §2.4) |
+| `issue:` | Issue ID (a single-segment kebab-case slug such as `session-expiry`); **the write side normalizes it** (case / `_` / repeated `-`), a second `ask` on an issue that already has a start action is refused, and a non-start action on an issue with no start action is refused with a hint to open it first (see [docs/mvp-plan.md](docs/mvp-plan.md) §2.4) |
 | `action:` | Action type (a member of the vocabulary above) |
 
 **Optional (description)**: `title:` human-readable title | `refs:` referenced objects | `target:` files involved (**must be part of this change**; a declaration that **does not narrow the commit**; comma-separate several) | `scope:` descriptive scope | `domain:` classification | `tags:` tags

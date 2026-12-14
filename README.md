@@ -162,7 +162,7 @@ jj commit -m "$(kiln do session-expiry test --title '压测复现')"
 - **只有两端是结构**：每个 issue **至少一个起点动作**（默认 `ask`）、**最后一个动作必须是终点动作**（默认 `conclude` / `apply`）。
 - **中间完全自由**：任意组合、任意次序、**可以重复**（同一个 `test` 出现六次很正常）。没有"必须先 hypothesize 再 test"这类流水线要求。
 - **终点之后还能继续提交**：kiln 没有"关闭"这个状态——**"完成"是"最后一个动作是终点"的函数**（`status` 的 `✓` 与 `check` 的第 2 条规则同源）。所以 `ask → conclude → test` 之后这条 issue 会**回到进行中**，`check` 也会报 `缺少终点动作`：那是**判定**，不是错误；想收尾就再补一个终点动作。
-- **`path` 里的 `1.` `2.` `3.` 是动作出现的次序**（按时间），是**索引**，不是阶段号——`1. collect 2. ask 3. conclude` 也合法（起点动作只要求"存在"，不要求排第一）。
+- **`path` 里的 `1.` `2.` `3.` 是动作出现的次序**（按时间），是**索引**，不是阶段号——读取侧仍接受历史里的 `1. collect 2. ask 3. conclude`（起点动作只要求"存在"）；但**写侧要求先有起点动作**：issue 还没有起点动作时，提交其他动作会被**拒绝**（exit 1）并提示先 `kiln commit <issue> <start> --title …` 开题（同 `refuseDuplicateStart` 的反向护栏）。
 
 `apply` 与 `conclude` 的区别是语义上的：`conclude` = 结论成立，`apply` = 结论**已落地到代码**。
 
@@ -176,7 +176,7 @@ jj commit -m "$(kiln do session-expiry test --title '压测复现')"
 
 | Trailer | 含义 |
 | --- | --- |
-| `issue:` | issue ID（单段 kebab-case slug，如 `session-expiry`）；**写侧会归一化**（大小写 / `_` / 连续 `-`），对**已有起点动作**的 issue 再 `ask` 会被拒绝（见 [docs/mvp-plan.md](docs/mvp-plan.md) §2.4） |
+| `issue:` | issue ID（单段 kebab-case slug，如 `session-expiry`）；**写侧会归一化**（大小写 / `_` / 连续 `-`），对**已有起点动作**的 issue 再 `ask` 会被拒绝，对**没有起点动作**的 issue 提交非起点动作也会被拒绝并提示先开题（见 [docs/mvp-plan.md](docs/mvp-plan.md) §2.4） |
 | `action:` | 动作类型（上表词表里的一员） |
 
 **可选（描述）**：`title:` 人类可读标题 ｜ `refs:` 引用的对象 ｜ `target:` 涉及的文件（**必须在本次改动里**；只是声明，**不限制提交范围**；可逗号写多个） ｜ `scope:` 描述性范围 ｜ `domain:` 领域分类 ｜ `tags:` 标签

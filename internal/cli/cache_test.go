@@ -392,6 +392,15 @@ func TestDuplicateStartCheckAnswersFromTheCache(t *testing.T) {
 
 	out.Reset()
 	errb.Reset()
+	if code := Run([]string{"do", "beta", "test", "--title", "跳过开题"}, &out, &errb); code != 1 {
+		t.Fatalf("non-start without start: exit %d, stderr %q", code, errb.String())
+	}
+	if !strings.Contains(errb.String(), "还没有起点动作") {
+		t.Fatalf("non-start without start must be refused: %q", errb.String())
+	}
+
+	out.Reset()
+	errb.Reset()
 	if code := Run([]string{"do", "beta", "ask", "--title", "开新单"}, &out, &errb); code != 0 {
 		t.Fatalf("a collect-only issue may open: exit %d, stderr %q", code, errb.String())
 	}

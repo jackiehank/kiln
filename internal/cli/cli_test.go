@@ -90,7 +90,7 @@ func TestDoWarnsOnLooseIssueID(t *testing.T) {
 // is announced, and the trailer carries the folded name.
 func TestDoNormalizesTheIssueID(t *testing.T) {
 	var out, errb bytes.Buffer
-	e := &env{actions: model.DefaultActionSet(), out: &out, errw: &errb}
+	e := &env{actions: model.DefaultActionSet(), dir: t.TempDir(), out: &out, errw: &errb}
 	if code := e.write([]string{"Session__Expiry", "collect", "--title", "T"}, false); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", code, errb.String())
 	}
@@ -148,6 +148,42 @@ func TestStartIsAllowedToRepairAnIssueWithoutOne(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "issue: orphan") {
 		t.Fatalf("the repair must produce a message: %q", out.String())
+	}
+}
+
+// A non-start action on an issue with no start action is refused, and the hint
+// gives the exact command that opens it first.
+func TestDoRefusesANonStartWithoutAStart(t *testing.T) {
+	var out, errb bytes.Buffer
+	e := newJSONEnv(&out, &errb)
+	if code := e.write([]string{"brand-new", "collect", "--title", "T"}, false); code != 1 {
+		t.Fatalf("exit = %d, stderr = %q", code, errb.String())
+	}
+	if out.Len() != 0 {
+		t.Fatalf("a refused action must print no message: %q", out.String())
+	}
+	for _, want := range []string{"拒绝", "还没有起点动作", "brand-new", "collect", "kiln commit brand-new ask"} {
+		if !strings.Contains(errb.String(), want) {
+			t.Fatalf("refusal missing %q:\n%s", want, errb.String())
+		}
+	}
+}
+
+// The same guard applies to an issue that already has actions but never got its
+// start action: the repair (an ask) still goes through, later non-starts do not.
+func TestDoRefusesANonStartOnAnOrphanIssue(t *testing.T) {
+	var out, errb bytes.Buffer
+	repo := fakeRunner{commits: []vcs.Commit{
+		{ID: "c1", Date: time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC), Message: "先调研\n\nissue: orphan\naction: collect\ntitle: 先调研"},
+	}}
+	e := &env{actions: model.DefaultActionSet(), repo: repo, out: &out, errw: &errb}
+	if code := e.write([]string{"orphan", "test", "--title", "T"}, false); code != 1 {
+		t.Fatalf("exit = %d, stderr = %q", code, errb.String())
+	}
+	for _, want := range []string{"拒绝", "还没有起点动作", "已有 1 个动作", "kiln commit orphan ask"} {
+		if !strings.Contains(errb.String(), want) {
+			t.Fatalf("refusal missing %q:\n%s", want, errb.String())
+		}
 	}
 }
 
@@ -554,6 +590,14 @@ func demoRunner() fakeRunner {
 			"aaaaaaa1": "commit aaaaaaa1\n\n起点\n\nissue: demo\naction: ask\n",
 			"bbbbbbb2": "commit bbbbbbb2\n\n调研\n\nissue: demo\naction: collect\n\n+new line\n",
 		},
+	}
+}
+
+// demoStartCommits seeds the start action for the `demo` issue used by write
+// tests whose focus is a flag or target check rather than the start guard.
+func demoStartCommits() []vcs.Commit {
+	return []vcs.Commit{
+		{ID: "aaaaaaa1", Date: time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC), Message: "起点\n\nissue: demo\naction: ask\ntitle: 起点"},
 	}
 }
 
@@ -1385,7 +1429,7 @@ func TestWriteRefusesTargetsOutsideTheChange(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, errb bytes.Buffer
-			e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: tc.changes}, worktree: config.WorktreeOff, out: &out, errw: &errb}
+			e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: tc.changes, commits: demoStartCommits()}, worktree: config.WorktreeOff, out: &out, errw: &errb}
 			if code := e.write(tc.args, true); code != 1 {
 				t.Fatalf("exit = %d, stderr = %q", code, errb.String())
 			}
@@ -1406,7 +1450,7 @@ func TestWriteRefusesTargetsOutsideTheChange(t *testing.T) {
 
 	// do shares the judgement: same refusal, nothing on stdout.
 	var out, errb bytes.Buffer
-	e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: []string{"docs/a.md"}}, out: &out, errw: &errb}
+	e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: []string{"docs/a.md"}, commits: demoStartCommits()}, out: &out, errw: &errb}
 	if code := e.write([]string{"demo", "collect", "--title", "T", "--target", "internal/x.go"}, false); code != 1 {
 		t.Fatalf("do: exit = %d, stderr = %q", code, errb.String())
 	}
@@ -1430,7 +1474,7 @@ func TestWriteAcceptsTargetsInsideTheChange(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, errb bytes.Buffer
-			e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: tc.changes}, worktree: config.WorktreeOff, out: &out, errw: &errb}
+			e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: tc.changes, commits: demoStartCommits()}, worktree: config.WorktreeOff, out: &out, errw: &errb}
 			if code := e.write([]string{"demo", "collect", "--title", "T", "--target", tc.target}, true); code != 0 {
 				t.Fatalf("exit = %d, stderr = %q", code, errb.String())
 			}
@@ -1445,7 +1489,7 @@ func TestWriteAcceptsTargetsInsideTheChange(t *testing.T) {
 func TestOnlyNarrowsTheTargetSet(t *testing.T) {
 	i18n.Set(i18n.Zh)
 	var out, errb bytes.Buffer
-	e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: []string{"docs/a.md", "docs/b.md"}}, worktree: config.WorktreeOff, out: &out, errw: &errb}
+	e := &env{actions: model.DefaultActionSet(), repo: fakeRunner{changes: []string{"docs/a.md", "docs/b.md"}, commits: demoStartCommits()}, worktree: config.WorktreeOff, out: &out, errw: &errb}
 	if code := e.write([]string{"demo", "collect", "--title", "T", "--only", "docs/a.md", "--target", "docs/b.md"}, true); code != 1 {
 		t.Fatalf("exit = %d, stderr = %q", code, errb.String())
 	}
@@ -3977,7 +4021,7 @@ func TestKnownValueFlagsWithoutAValueAreRefused(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, errb bytes.Buffer
-			e := &env{actions: model.DefaultActionSet(), out: &out, errw: &errb}
+			e := &env{actions: model.DefaultActionSet(), dir: t.TempDir(), out: &out, errw: &errb}
 			if code := e.write(tc.args, false); code != 2 {
 				t.Fatalf("exit = %d, stderr = %q", code, errb.String())
 			}
@@ -3994,7 +4038,7 @@ func TestKnownValueFlagsWithoutAValueAreRefused(t *testing.T) {
 
 	// commit must refuse before anything lands.
 	var out, errb bytes.Buffer
-	e := &env{actions: model.DefaultActionSet(), out: &out, errw: &errb}
+	e := &env{actions: model.DefaultActionSet(), dir: t.TempDir(), out: &out, errw: &errb}
 	if code := e.write([]string{"demo", "apply", "--title", "--only", "a.txt"}, true); code != 2 {
 		t.Fatalf("commit: exit = %d, stderr = %q", code, errb.String())
 	}
@@ -4026,7 +4070,7 @@ func TestTitleIsRequiredAndNonBlank(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, errb bytes.Buffer
-			e := &env{actions: model.DefaultActionSet(), out: &out, errw: &errb}
+			e := &env{actions: model.DefaultActionSet(), dir: t.TempDir(), out: &out, errw: &errb}
 			if code := e.write(tc.args, false); code != 2 {
 				t.Fatalf("exit = %d, stderr = %q", code, errb.String())
 			}

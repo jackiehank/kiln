@@ -42,6 +42,8 @@ func (e *env) write(args []string, commit bool) int {
 		if code := e.refuseDuplicateStart(issue); code != 0 {
 			return code
 		}
+	} else if code := e.refuseMissingStart(issue, action); code != 0 {
+		return code
 	}
 
 	rels := e.relationsFromFlags(f)
@@ -326,7 +328,7 @@ func (e *env) normalizedIssue(raw string) string {
 // missing start to such an issue is a repair (check already flags it as an error),
 // not a new issue.
 func (e *env) refuseDuplicateStart(issue string) int {
-	p, ok := e.findIssue(issue)
+	p, ok, _ := e.findIssue(issue)
 	if !ok || !e.hasStart(p) {
 		return 0
 	}
@@ -338,6 +340,28 @@ func (e *env) refuseDuplicateStart(issue string) int {
 	}
 	fmt.Fprint(e.errw, i18n.T("拒绝: 问题 %q 已经有起点动作 %q（共 %d 个动作）——同名即同一条问题，不需要再新建\n", issue, e.actions.Start(), len(p.Actions)))
 	fmt.Fprint(e.errw, i18n.T("提示: 要继续它，用 kiln commit %s <action> --title <文本>（可选: %s）\n", issue, strings.Join(rest, ", ")))
+	return 1
+}
+
+// refuseMissingStart stops any non-start action on an issue that has not been
+// opened: the start action is the only entry point, so the fix is to open the
+// issue first. It is best effort like refuseDuplicateStart — when the history
+// cannot be read (e.g. `do` outside a repository) it has no opinion.
+func (e *env) refuseMissingStart(issue, action string) int {
+	start := e.actions.Start()
+	p, found, readable := e.findIssue(issue)
+	if !readable {
+		return 0
+	}
+	if found && e.hasStart(p) {
+		return 0
+	}
+	if found {
+		fmt.Fprint(e.errw, i18n.T("拒绝: 问题 %q 还没有起点动作 %q（已有 %d 个动作），不能先提交 %q\n", issue, start, len(p.Actions), action))
+	} else {
+		fmt.Fprint(e.errw, i18n.T("拒绝: 问题 %q 还没有起点动作 %q，不能先提交 %q\n", issue, start, action))
+	}
+	fmt.Fprint(e.errw, i18n.T("提示: 先开题：kiln commit %s %s --title <文本>\n", issue, start))
 	return 1
 }
 
@@ -358,19 +382,19 @@ func (e *env) hasStart(p *model.Issue) bool {
 // history (every message, via `git log`) on every attempt, which is exactly the
 // work the cache exists to skip. The cold fallback goes through the shared
 // loadUncached, so even the first answer seeds the cache the next check uses.
-func (e *env) findIssue(issue string) (*model.Issue, bool) {
+func (e *env) findIssue(issue string) (*model.Issue, bool, bool) {
 	backend, err := e.backend()
 	if err != nil {
-		return nil, false
+		return nil, false, false
 	}
 	if repo, ok := e.loadCached(backend); ok {
 		p, found := repo.Issues[issue]
-		return p, found
+		return p, found, true
 	}
 	repo, err := e.loadUncached(backend)
 	if err != nil {
-		return nil, false
+		return nil, false, false
 	}
 	p, ok := repo.Issues[issue]
-	return p, ok
+	return p, ok, true
 }

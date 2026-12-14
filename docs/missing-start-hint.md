@@ -32,5 +32,15 @@ $ kiln commit some-issue collect --title "先记一笔"
 
 - 不改动作词表与 `start` / `terminal` 的配置语义；
 - 不改变 `check` / `status` 的判定；
-- 不放宽 `refuseDuplicateStart`（已有起点再 `ask` 仍拒绝）；
-- 本轮只开题，不改代码。
+- 不放宽 `refuseDuplicateStart`（已有起点再 `ask` 仍拒绝）。
+
+## apply：拒绝并给出建议做法（用户裁定）
+
+用户裁定：**拒绝，并给出建议做法**。落地：
+
+- **写侧拒绝**：`do` / `commit` 遇到**还没有起点动作**的 issue（尚未出现的新 issue，或已有动作但缺 `ask` 的孤儿 issue）提交非起点动作，直接 **exit 1**，stdout 不输出消息；拒绝语指明缺失的起点动作名（取 `e.actions.Start()`，词表可配）与当前动作/已有动作数。
+- **给出配方**：stderr 第二行固定给出可复制的开题命令 `kiln commit <issue> <start> --title <文本>`。
+- **所有非起点动作都拒绝**：不是只提示第一次；补 `ask` 仍放行（修复路径不变，`refuseDuplicateStart` 的原语义保留）。
+- **`do` 同样拒绝**：与 `refuseDuplicateStart` 共用 `findIssue` 的 best-effort 读史——仓外读不到历史时静默跳过，不阻断只打印的 `do`；走缓存命中路径，不新增冷读。
+- **读侧不变**：`check` 的 `start-action`、`status` 以及历史里起点不在第一位的旧提交照旧（存在性判定）。
+- 测试：新 issue 拒非起点、孤儿 issue 拒非起点（补 `ask` 仍放行），并修正依赖"无史提交非起点"的写侧单测使其显式带起点或位于仓外。
